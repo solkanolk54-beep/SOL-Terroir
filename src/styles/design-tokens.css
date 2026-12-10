@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+:root {
+  /* 1. لوحة الألوان الأساسية (الأخضر الداكن والحيوي) */
+  --sol-color-forest-pine: #123524;
+  --sol-color-forest-deep: #0B2217;
+  --sol-color-harvest-emerald: #1E6B43;
+  --sol-color-emerald-tint: #E7F2EC;
+
+  /* 2. لوحة الألوان الخشبية والدافئة */
+  --sol-color-warm-walnut: #7A4B2A;
+  --sol-color-raw-oak: #C89D6C;
+  --sol-color-oak-tint: #F7EFE6;
+
+  /* 3. الخلفيات والأسطح والنصوص */
+  --sol-color-alabaster-stone: #F6F5F0;
+  --sol-color-pure-linen: #FFFFFF;
+  --sol-color-border-sand: #E5E2D9;
+  --sol-color-charcoal-ink: #171C18;
+  --sol-color-muted-slate: #525B55;
+
+  /* 4. الألوان التقنية والتنبيهات */
+  --sol-color-telemetry-slate: #0F4C5C;
+  --sol-color-telemetry-tint: #E6F0F3;
+  --sol-color-amber-alert: #C26D1F;
+  --sol-color-amber-tint: #FDF3E7;
+  --sol-color-crimson-danger: #A62626;
+  --sol-color-crimson-tint: #FBEAEA;
+
+  /* 5. الخطوط والزوايا */
+  --sol-font-arabic: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
+  --sol-font-latin: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --sol-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --sol-radius-card: 0.875rem;
+  --sol-radius-control: 0.625rem;
+  --sol-shadow-card: 0 1px 2px rgba(18, 53, 36, 0.05);
+}
+
+html[dir='rtl'] body {
+  font-family: var(--sol-font-arabic);
+  background-color: var(--sol-color-alabaster-stone);
+  color: var(--sol-color-charcoal-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-data {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

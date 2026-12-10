@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@import "./styles/design-tokens.css";
+
+@theme {
+  --color-sol-pine: #123524;
+  --color-sol-pine-deep: #0B2217;
+  --color-sol-emerald: #1E6B43;
+  --color-sol-emerald-tint: #E7F2EC;
+  --color-sol-walnut: #7A4B2A;
+  --color-sol-oak: #C89D6C;
+  --color-sol-oak-tint: #F7EFE6;
+  --color-sol-stone: #F6F5F0;
+  --color-sol-linen: #FFFFFF;
+  --color-sol-border: #E5E2D9;
+  --color-sol-ink: #171C18;
+  --color-sol-muted: #525B55;
+  --color-sol-telemetry: #0F4C5C;
+  --color-sol-telemetry-tint: #E6F0F3;
+  --color-sol-amber: #C26D1F;
+  --color-sol-amber-tint: #FDF3E7;
+  --color-sol-danger: #A62626;
+  --color-sol-danger-tint: #FBEAEA;
+
+  --font-sans: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-latin: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sol-card: 0.875rem;
+  --radius-sol-control: 0.625rem;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SOL Terroir — منظومة سلاسل الإمداد الفلاحية الذكية (ولاية ميلة)",
+  "description": "منصة سلاسل إمداد قصيرة وتجارة إلكترونية هجينة B2B/B2C مع توجيه جغرافي GIS وعمل دون اتصال لمنظومة سول تيروار في ولاية ميلة، الجزائر.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

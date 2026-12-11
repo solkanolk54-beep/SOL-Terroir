@@ -79,7 +79,7 @@ export const ArchitectureView: React.FC = () => {
           </div>
           <pre
             dir="ltr"
-            className="p-5 bg-sol-pine-deep text-sol-stone font-mono text-xs leading-relaxed overflow-x-auto"
+            className="p-5 bg-sol-pine-deep text-[#F6F5F0] font-mono text-xs leading-relaxed overflow-x-auto"
           >
             <code>{activeSpec.code}</code>
           </pre>

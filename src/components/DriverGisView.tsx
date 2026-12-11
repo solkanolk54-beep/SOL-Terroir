@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Lock, Navigation, QrCode } from 'lucide-react';
+import { CheckCircle2, Lock, MessageCircle, Navigation, QrCode } from 'lucide-react';
 import {
+  buildWhatsAppOrderConfirmUrl,
   MILA_ZONES,
+  WHATSAPP_ORDER_PHONE_LOCAL,
   type BatchRouteResult,
   type DeliverySlot,
   type Order,
@@ -184,7 +186,7 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
             </div>
 
             {/* Topographic Mila SVG Map */}
-            <div className="bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)] overflow-hidden">
+            <div className="bg-sol-pine-deep border border-sol-pine rounded-[var(--sol-radius-control)] overflow-hidden">
               <svg
                 viewBox="0 0 640 360"
                 className="w-full h-auto block"
@@ -192,8 +194,16 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
                 aria-label="خريطة مسار التوصيل المجمع في ولاية ميلة"
                 data-testid="mila-gis-map"
               >
-                {/* Grid lines */}
-                <g stroke="#E5E2D9" strokeWidth="1">
+                <defs>
+                  <radialGradient id="gis-terrain-glow" cx="50%" cy="50%" r="60%">
+                    <stop offset="0%" stopColor="#1E6B43" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#0B2217" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect x="0" y="0" width="640" height="360" fill="url(#gis-terrain-glow)" />
+
+                {/* Fine coordinate graticule */}
+                <g stroke="#1E6B43" strokeOpacity="0.28" strokeWidth="1">
                   <line x1="0" y1="90" x2="640" y2="90" />
                   <line x1="0" y1="180" x2="640" y2="180" />
                   <line x1="0" y1="270" x2="640" y2="270" />
@@ -202,20 +212,25 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
                   <line x1="480" y1="0" x2="480" y2="360" />
                 </g>
 
+                {/* Topographic contour rings */}
+                <ellipse cx="320" cy="180" rx="230" ry="125" fill="none" stroke="#C89D6C" strokeOpacity="0.14" strokeWidth="1" />
+                <ellipse cx="320" cy="180" rx="145" ry="78" fill="none" stroke="#C89D6C" strokeOpacity="0.18" strokeWidth="1" />
+
                 {/* Reference Mila Dairas visible inside current frame */}
                 {MILA_ZONES.map((z) => {
                   const pt = projectPoint(z.hubPoint.lat, z.hubPoint.lng);
                   if (pt.x < 24 || pt.x > 616 || pt.y < 24 || pt.y > 336) return null;
                   return (
                     <g key={z.id}>
-                      <circle cx={pt.x} cy={pt.y} r="3" fill="#525B55" opacity="0.35" />
+                      <circle cx={pt.x} cy={pt.y} r="3" fill="#F6F5F0" opacity="0.45" />
                       <text
                         x={pt.x}
-                        y={pt.y + 24}
+                        y={pt.y + 26}
                         textAnchor="middle"
-                        fill="#525B55"
+                        fill="#E5E2D9"
                         fontSize="11"
                         fontWeight="600"
+                        opacity="0.85"
                       >
                         {z.commune}
                       </text>
@@ -227,9 +242,9 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
                 {routeResult && routeResult.stops.length > 1 && (
                   <polyline
                     fill="none"
-                    stroke="#0F4C5C"
-                    strokeWidth="2.6"
-                    strokeDasharray="6 4"
+                    stroke="#C89D6C"
+                    strokeWidth="2.8"
+                    strokeDasharray="7 4"
                     points={routeResult.stops
                       .map((s) => {
                         const p = projectPoint(s.lat, s.lng);
@@ -244,7 +259,7 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
                   const p = projectPoint(stop.lat, stop.lng);
                   const fill =
                     stop.stopType === 'HUB_DEPOT'
-                      ? '#123524'
+                      ? '#1E6B43'
                       : stop.stopType === 'PICKUP_FARMER'
                       ? '#C89D6C'
                       : '#0F4C5C';
@@ -255,10 +270,21 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
                       className="cursor-pointer"
                       onClick={() => setSelectedStopSeq(stop.sequence)}
                     >
+                      {isSelected && (
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r="20"
+                          fill="none"
+                          stroke="#F6F5F0"
+                          strokeOpacity="0.55"
+                          strokeWidth="1.5"
+                        />
+                      )}
                       <circle
                         cx={p.x}
                         cy={p.y}
-                        r={isSelected ? 15 : 12}
+                        r={isSelected ? 15 : 13}
                         fill={fill}
                         stroke="#FFFFFF"
                         strokeWidth="2"
@@ -283,14 +309,17 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
             {/* Map Legend & Driver Earning Summary */}
             <div className="flex flex-wrap items-center justify-between gap-4 text-xs pt-1">
               <div className="flex flex-wrap items-center gap-4 text-sol-muted">
-                <span>1: مركز الانطلاق (#123524)</span>
+                <span>1: مركز الانطلاق (#1E6B43)</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-sol-walnut font-semibold">نقاط استلام الفلاحين (#C89D6C)</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-sol-telemetry font-semibold">نقاط تسليم المشترين (#0F4C5C)</span>
               </div>
-              <div className="font-mono tabular-data font-bold text-sol-pine">
-                عائد الموصّل المتوقع: {(routeResult?.totalDriverEarningDzd ?? 0).toLocaleString('en-US')} DZD
+              <div className="font-bold text-sol-pine">
+                عائد الموصّل المتوقع:{' '}
+                <span dir="ltr" className="font-mono tabular-data inline-block">
+                  {(routeResult?.totalDriverEarningDzd ?? 0).toLocaleString('en-US')} DZD
+                </span>
               </div>
             </div>
 
@@ -399,6 +428,21 @@ export const DriverGisView: React.FC<DriverGisViewProps> = ({
                       >
                         تعبئة {activeOrder.deliveryQrToken}
                       </button>
+                    </div>
+                    <div className="pt-2 border-t border-sol-border flex items-center justify-between gap-2">
+                      <span className="text-sol-muted">تأكيد وتنسيق التسليم:</span>
+                      <a
+                        href={buildWhatsAppOrderConfirmUrl(activeOrder, 'CONFIRM')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sol-emerald font-semibold hover:underline"
+                      >
+                        <MessageCircle size={13} aria-hidden="true" />
+                        <span>واتساب</span>
+                        <span dir="ltr" className="font-mono tabular-data">
+                          {WHATSAPP_ORDER_PHONE_LOCAL}
+                        </span>
+                      </a>
                     </div>
                   </div>
                 )}

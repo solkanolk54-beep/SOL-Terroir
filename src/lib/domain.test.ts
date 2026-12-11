@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   aggregateDailyHarvest,
   buildNearestNeighborBatchRoute,
+  buildWhatsAppCartOrderUrl,
+  buildWhatsAppOrderConfirmUrl,
   calculateDeliveryFeeDzd,
   calculateOrderPricing,
   haversineKm,
@@ -10,6 +12,8 @@ import {
   MinimumOrderError,
   reserveInventoryAtomic,
   verifyQrHandshake,
+  WHATSAPP_ORDER_PHONE_E164,
+  WHATSAPP_ORDER_PHONE_LOCAL,
   type Order,
   type Product,
   type UserProfile,
@@ -349,4 +353,77 @@ test('verifyQrHandshake enforces DRIVER RBAC and prevents QR spoofing', () => {
     submittedToken: 'SOL-MLA-9001-X7K9',
   });
   assert.equal(valid.ok, true);
+});
+
+test('WhatsApp order reception and confirmation URLs target Algeria 0558327813 (+213558327813)', () => {
+  assert.equal(WHATSAPP_ORDER_PHONE_LOCAL, '0558327813');
+  assert.equal(WHATSAPP_ORDER_PHONE_E164, '213558327813');
+
+  const cartUrl = buildWhatsAppCartOrderUrl({
+    buyerName: 'مطعم النخيل',
+    orderType: 'B2B',
+    daira: 'فرجيوة',
+    deliverySlot: 'MORNING_06_09',
+    paymentMethod: 'B2B_INVOICE_15D',
+    items: [
+      {
+        nameAr: 'زيت زيتون بكر ممتاز',
+        quantity: 10,
+        unit: 'لتر',
+        unitPrice: 920,
+      },
+    ],
+    subtotal: 9200,
+    deliveryFee: 280,
+    totalAmount: 9480,
+  });
+
+  assert.ok(cartUrl.startsWith('https://wa.me/213558327813?text='));
+  const decodedCart = decodeURIComponent(cartUrl.split('?text=')[1]);
+  assert.ok(decodedCart.includes('زيت زيتون بكر ممتاز'));
+  assert.ok(decodedCart.includes('9,480 DZD'));
+  assert.ok(decodedCart.includes('فرجيوة'));
+
+  const order: Order = {
+    id: 'o-wa-1',
+    orderNumber: 'MLA-2612-099',
+    buyerId: 'b-1',
+    buyerName: 'مطعم النخيل',
+    buyerRole: 'MERCHANT',
+    daira: 'شلغوم العيد',
+    commune: 'شلغوم العيد',
+    orderType: 'B2B',
+    deliverySlot: 'MORNING_06_09',
+    scheduledDate: '2026-12-11',
+    subtotal: 9200,
+    deliveryFee: 280,
+    platformCommission: 460,
+    totalAmount: 9480,
+    paymentMethod: 'COD_CASH',
+    status: 'CONFIRMED',
+    deliveryQrToken: 'SOL-QR-099-AB12',
+    createdAt: '2026-12-10T08:00:00Z',
+    items: [
+      {
+        id: 'oi-wa-1',
+        orderId: 'o-wa-1',
+        productId: 'prod-1',
+        productNameAr: 'زيت زيتون بكر ممتاز',
+        producerId: 'u-farmer-1',
+        producerName: 'عمار بوزيد',
+        unit: 'لتر',
+        quantity: 10,
+        unitPrice: 920,
+        lineTotal: 9200,
+        itemStatus: 'PENDING',
+      },
+    ],
+  };
+
+  const confirmUrl = buildWhatsAppOrderConfirmUrl(order, 'CONFIRM');
+  assert.ok(confirmUrl.startsWith('https://wa.me/213558327813?text='));
+  const decodedConfirm = decodeURIComponent(confirmUrl.split('?text=')[1]);
+  assert.ok(decodedConfirm.includes('MLA-2612-099'));
+  assert.ok(decodedConfirm.includes('SOL-QR-099-AB12'));
+  assert.ok(decodedConfirm.includes('0558327813'));
 });

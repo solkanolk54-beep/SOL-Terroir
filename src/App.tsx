@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { MessageCircle, Moon, ShoppingBag, Sun } from 'lucide-react';
 import { ArchitectureView } from './components/ArchitectureView';
 import { CartDrawer, type CartEntry } from './components/CartDrawer';
 import { DriverGisView } from './components/DriverGisView';
@@ -7,23 +7,27 @@ import { FarmerPortalView } from './components/FarmerPortalView';
 import { MarketplaceView } from './components/MarketplaceView';
 import { OperationsView } from './components/OperationsView';
 import { SolBrandLogo } from './components/SolBrandLogo';
-import type {
-  AuditLogEntry,
-  BatchRouteResult,
-  DailyHarvestCard,
-  DeliverySlot,
-  OfflineSyncItem,
-  Order,
-  OrderType,
-  Product,
-  ProductCategory,
-  UserProfile,
+import {
+  WHATSAPP_ORDER_PHONE_E164,
+  WHATSAPP_ORDER_PHONE_LOCAL,
+  type AuditLogEntry,
+  type BatchRouteResult,
+  type DailyHarvestCard,
+  type DeliverySlot,
+  type OfflineSyncItem,
+  type Order,
+  type OrderType,
+  type Product,
+  type ProductCategory,
+  type UserProfile,
 } from './lib/domain';
 import { SEED_USERS } from './lib/seedData';
 
 type NavTab = 'marketplace' | 'farmer' | 'driver' | 'operations' | 'architecture';
+type ThemeMode = 'light' | 'night';
 
 const SYNC_QUEUE_STORAGE_KEY = 'sol_terroir_sync_queue_v1';
+const THEME_STORAGE_KEY = 'sol_terroir_theme_v1';
 
 function generateUuidV4(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -75,6 +79,24 @@ export default function App() {
 
   const [loading, setLoading] = useState(true);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === 'night' ? 'night' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme === 'night' ? 'dark' : 'light';
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [theme]);
 
   const activeUser = useMemo(
     () => users.find((u) => u.id === activeUserId) ?? users[0],
@@ -367,6 +389,20 @@ export default function App() {
     await Promise.all([refreshData(), refreshBatchRoute()]);
   };
 
+  const handleWhatsAppConfirm = async (orderId: string) => {
+    const res = await fetch(`/api/v1/orders/${orderId}/whatsapp-confirm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-SOL-User-Id': activeUserId,
+      },
+    });
+    if (res.ok) {
+      await refreshData();
+      showToast(`تم تسجيل تأكيد الطلبية عبر واتساب (${WHATSAPP_ORDER_PHONE_LOCAL})`);
+    }
+  };
+
   const handleTestRateLimit = async (): Promise<{ status: number; message: string }> => {
     const testPhone = '0550781920';
     let lastStatus = 200;
@@ -400,7 +436,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-sol-stone text-sol-ink overflow-x-hidden">
       {/* Top Bar Contract: Exactly 3 zones separated by gap-8 on desktop */}
-      <header className="bg-sol-linen border-b border-sol-border">
+      <header className="sticky top-0 z-40 bg-sol-linen/92 backdrop-blur-md border-b border-sol-border">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
           {/* Zone 1: Single-line brand mark */}
           <a
@@ -417,14 +453,14 @@ export default function App() {
           {/* Zone 2: 5 concise single-line text nav links */}
           <nav
             aria-label="التنقل الرئيسي"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-sol-muted"
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-sol-muted"
           >
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === item.id
                     ? 'border-sol-pine text-sol-pine font-semibold'
                     : 'border-transparent hover:text-sol-ink'
@@ -435,12 +471,33 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: 1 primary CTA */}
-          <div className="shrink-0">
+          {/* Zone 3: Theme Toggle + Primary Cart CTA */}
+          <div className="shrink-0 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'night' : 'light'))}
+              aria-label={theme === 'light' ? 'التبديل إلى الوضع الليلي' : 'التبديل إلى الوضع النهاري'}
+              aria-pressed={theme === 'night'}
+              data-testid="theme-toggle-btn"
+              className="min-h-[40px] min-w-[40px] sm:px-3 py-2 inline-flex items-center justify-center gap-1.5 bg-sol-stone hover:bg-sol-emerald-tint border border-sol-border text-sol-ink text-xs font-semibold rounded-[var(--sol-radius-control)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon size={15} className="text-sol-pine" aria-hidden="true" />
+                  <span className="hidden sm:inline">ليلي</span>
+                </>
+              ) : (
+                <>
+                  <Sun size={15} className="text-sol-oak" aria-hidden="true" />
+                  <span className="hidden sm:inline">نهاري</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="min-h-[40px] px-3 sm:px-4 py-2 inline-flex items-center gap-2 bg-sol-pine hover:bg-sol-pine-deep text-white text-xs font-semibold rounded-[var(--sol-radius-control)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] px-3.5 sm:px-4 py-2 inline-flex items-center gap-2 bg-sol-pine hover:bg-sol-pine-deep text-white text-xs font-semibold rounded-[var(--sol-radius-control)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag size={15} aria-hidden="true" />
               <span>سلة الطلبات</span>
@@ -473,13 +530,13 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-7 space-y-7">
-        {/* RBAC Workspace Identity Bar (below header per Top Bar Contract) */}
+        {/* Sleek Contextual RBAC Identity Bar */}
         <section
           aria-label="تبديل الدور والصلاحيات"
-          className="bg-sol-linen border border-sol-border rounded-[var(--sol-radius-control)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="bg-sol-linen/80 border border-sol-border rounded-[var(--sol-radius-control)] px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="text-xs text-sol-muted flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-sol-ink">الجلسة النشطة (RBAC):</span>
+            <span className="font-semibold text-sol-ink">الجلسة النشطة:</span>
             <span className="font-semibold text-sol-pine">{activeUser?.fullName}</span>
             <span aria-hidden="true">·</span>
             <span>{activeUser ? ROLE_LABELS_AR[activeUser.role] : ''}</span>
@@ -495,7 +552,7 @@ export default function App() {
               id="rbac-role-select"
               value={activeUserId}
               onChange={(e) => handleRoleSwitch(e.target.value)}
-              className="w-full sm:w-auto max-w-full min-h-[38px] px-3 py-1.5 bg-sol-stone border border-sol-border rounded-lg text-xs font-medium text-sol-ink truncate"
+              className="w-full sm:w-auto max-w-full min-h-[38px] px-3 py-1.5 bg-sol-stone border border-sol-border rounded-lg text-xs font-medium text-sol-ink truncate focus:outline-none focus:border-sol-pine"
             >
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -563,6 +620,7 @@ export default function App() {
             orders={orders}
             auditLogs={auditLogs}
             onTestRateLimit={handleTestRateLimit}
+            onWhatsAppConfirm={handleWhatsAppConfirm}
           />
         ) : (
           <ArchitectureView />
@@ -572,6 +630,20 @@ export default function App() {
       <footer className="border-t border-sol-border bg-sol-linen py-6 mt-12">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-sol-muted">
           <p>SOL Terroir · منظومة سلاسل الإمداد الفلاحية الذكية — ولاية ميلة، الجزائر</p>
+          <a
+            href={`https://wa.me/${WHATSAPP_ORDER_PHONE_E164}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="footer-whatsapp-link"
+            className="inline-flex items-center gap-1.5 text-sol-pine font-semibold hover:underline"
+          >
+            <MessageCircle size={14} className="text-sol-emerald" aria-hidden="true" />
+            <span>تلقي وتأكيد الطلبيات عبر واتساب:</span>
+            <span dir="ltr" className="font-mono tabular-data font-bold">
+              {WHATSAPP_ORDER_PHONE_LOCAL}
+            </span>
+            <span>الجزائر</span>
+          </a>
           <p className="font-mono tabular-data">PostgreSQL + PostGIS · Redis · FastAPI · Flutter RTL</p>
         </div>
       </footer>
@@ -581,9 +653,11 @@ export default function App() {
         onClose={() => setCartOpen(false)}
         items={cart}
         orderType={orderType}
+        buyerName={activeUser?.businessName ?? activeUser?.fullName}
         onUpdateQty={handleUpdateCartQty}
         onRemoveItem={handleRemoveCartItem}
         onSubmitOrder={handleSubmitOrder}
+        onWhatsAppConfirm={handleWhatsAppConfirm}
       />
     </div>
   );

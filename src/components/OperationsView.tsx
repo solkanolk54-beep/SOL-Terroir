@@ -1,18 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import type { AuditLogEntry, Order } from '../lib/domain';
+import { MessageCircle, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  buildWhatsAppOrderConfirmUrl,
+  WHATSAPP_ORDER_PHONE_LOCAL,
+  type AuditLogEntry,
+  type Order,
+} from '../lib/domain';
 import { QrCodeGraphic } from './QrCodeGraphic';
 
 interface OperationsViewProps {
   orders: Order[];
   auditLogs: AuditLogEntry[];
   onTestRateLimit: () => Promise<{ status: number; message: string }>;
+  onWhatsAppConfirm: (orderId: string) => Promise<void>;
 }
 
 export const OperationsView: React.FC<OperationsViewProps> = ({
   orders,
   auditLogs,
   onTestRateLimit,
+  onWhatsAppConfirm,
 }) => {
   const [selectedOrderForQr, setSelectedOrderForQr] = useState<Order | null>(null);
   const [rateTestResult, setRateTestResult] = useState<string | null>(null);
@@ -70,26 +77,26 @@ export const OperationsView: React.FC<OperationsViewProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-          <div className="p-4 bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 border border-sol-border rounded-[var(--sol-radius-control)] bg-sol-stone/40 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-sol-border">
+          <div className="p-4">
             <p className="text-xs text-sol-muted">إجمالي الطلبات المسجلة</p>
             <p className="text-2xl font-bold font-mono tabular-data text-sol-pine mt-1">
               {stats.ordersCount}
             </p>
           </div>
-          <div className="p-4 bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)]">
+          <div className="p-4">
             <p className="text-xs text-sol-muted">الطلبات المُسلّمة بـ QR</p>
             <p className="text-2xl font-bold font-mono tabular-data text-sol-emerald mt-1">
               {stats.deliveredCount}
             </p>
           </div>
-          <div className="p-4 bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)]">
+          <div className="p-4">
             <p className="text-xs text-sol-muted">حجم التداول (GMV)</p>
             <p dir="ltr" className="text-2xl font-bold font-mono tabular-data text-sol-ink mt-1 text-right">
               {stats.totalRevenue.toLocaleString('en-US')} DZD
             </p>
           </div>
-          <div className="p-4 bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)]">
+          <div className="p-4">
             <p className="text-xs text-sol-muted">إيراد عمولة المنصة (5%/6%)</p>
             <p dir="ltr" className="text-2xl font-bold font-mono tabular-data text-sol-walnut mt-1 text-right">
               {stats.totalCommission.toLocaleString('en-US')} DZD
@@ -112,7 +119,7 @@ export const OperationsView: React.FC<OperationsViewProps> = ({
                 <th className="py-2.5 font-semibold">التوصيل</th>
                 <th className="py-2.5 font-semibold">الإجمالي</th>
                 <th className="py-2.5 font-semibold">الحالة</th>
-                <th className="py-2.5 font-semibold">بطاقة QR</th>
+                <th className="py-2.5 font-semibold">QR وواتساب</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sol-border">
@@ -155,15 +162,32 @@ export const OperationsView: React.FC<OperationsViewProps> = ({
                     </span>
                   </td>
                   <td className="py-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedOrderForQr(selectedOrderForQr?.id === ord.id ? null : ord)
-                      }
-                      className="min-h-[34px] px-3 py-1 bg-sol-stone border border-sol-border rounded text-xs font-medium text-sol-pine hover:bg-sol-emerald-tint cursor-pointer"
-                    >
-                      عرض QR
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedOrderForQr(selectedOrderForQr?.id === ord.id ? null : ord)
+                        }
+                        className="min-h-[34px] px-3 py-1 bg-sol-stone border border-sol-border rounded text-xs font-medium text-sol-pine hover:bg-sol-emerald-tint cursor-pointer"
+                      >
+                        عرض QR
+                      </button>
+                      {ord.status !== 'CANCELLED' && (
+                        <a
+                          href={buildWhatsAppOrderConfirmUrl(ord, 'CONFIRM')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            void onWhatsAppConfirm(ord.id);
+                          }}
+                          data-testid={`whatsapp-confirm-${ord.orderNumber}`}
+                          className="min-h-[34px] px-3 py-1 bg-sol-emerald-tint border border-sol-emerald/40 rounded text-xs font-semibold text-sol-pine hover:bg-sol-emerald/15 inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <MessageCircle size={13} className="text-sol-emerald" aria-hidden="true" />
+                          <span>تأكيد واتساب</span>
+                        </a>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -173,7 +197,7 @@ export const OperationsView: React.FC<OperationsViewProps> = ({
 
         {selectedOrderForQr && (
           <div className="mt-4 p-5 bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)] flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="space-y-1">
+            <div className="space-y-2">
               <p className="text-sm font-bold text-sol-pine">
                 بطاقة تسليم الطلب {selectedOrderForQr.orderNumber}
               </p>
@@ -183,6 +207,23 @@ export const OperationsView: React.FC<OperationsViewProps> = ({
               <p className="text-xs text-sol-walnut">
                 يعرض المشتري هذا الرمز للموصّل عند الوصول لإتمام المطابقة المزدوجة.
               </p>
+              {selectedOrderForQr.status !== 'CANCELLED' && (
+                <a
+                  href={buildWhatsAppOrderConfirmUrl(selectedOrderForQr, 'CONFIRM')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    void onWhatsAppConfirm(selectedOrderForQr.id);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 bg-sol-emerald text-white text-xs font-semibold rounded-[var(--sol-radius-control)] hover:bg-sol-pine transition-colors"
+                >
+                  <MessageCircle size={14} aria-hidden="true" />
+                  <span>إرسال وتأكيد عبر واتساب</span>
+                  <span dir="ltr" className="font-mono tabular-data">
+                    {WHATSAPP_ORDER_PHONE_LOCAL}
+                  </span>
+                </a>
+              )}
             </div>
             <QrCodeGraphic token={selectedOrderForQr.deliveryQrToken} size={116} />
           </div>

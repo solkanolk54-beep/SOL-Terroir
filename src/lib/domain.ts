@@ -145,7 +145,14 @@ export interface DailyHarvestCard {
 
 export interface AuditLogEntry {
   id: string;
-  action: 'PRICE_UPDATE' | 'STOCK_UPDATE' | 'ORDER_CREATED' | 'ORDER_CANCELLED' | 'QR_CONFIRMED' | 'OFFLINE_SYNC';
+  action:
+    | 'PRICE_UPDATE'
+    | 'STOCK_UPDATE'
+    | 'ORDER_CREATED'
+    | 'ORDER_CANCELLED'
+    | 'QR_CONFIRMED'
+    | 'WHATSAPP_CONFIRMED'
+    | 'OFFLINE_SYNC';
   actorId: string;
   actorRole: UserRole;
   actorName: string;
@@ -638,4 +645,97 @@ export function verifyQrHandshake(params: {
     };
   }
   return { ok: true };
+}
+
+export const WHATSAPP_ORDER_PHONE_LOCAL = '0558327813';
+export const WHATSAPP_ORDER_PHONE_E164 = '213558327813';
+
+export interface WhatsAppCartItemInput {
+  nameAr: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+}
+
+/**
+ * Builds a WhatsApp wa.me deep link for receiving a new cart order
+ * on the official SOL Terroir Algeria WhatsApp line (0558327813).
+ */
+export function buildWhatsAppCartOrderUrl(params: {
+  buyerName?: string;
+  orderType: OrderType;
+  daira: string;
+  deliverySlot: DeliverySlot;
+  paymentMethod: Order['paymentMethod'];
+  items: WhatsAppCartItemInput[];
+  subtotal: number;
+  deliveryFee: number;
+  totalAmount: number;
+}): string {
+  const slotLabel =
+    params.deliverySlot === 'MORNING_06_09'
+      ? 'توصيل الفجر المجمع (06:00 – 09:00)'
+      : 'توصيل مباشر فوري';
+  const typeLabel = params.orderType === 'B2B' ? 'جملة (B2B)' : 'تجزئة (B2C)';
+
+  const itemLines = params.items.map(
+    (item) =>
+      `• ${item.nameAr}: ${item.quantity} ${item.unit} × ${item.unitPrice.toLocaleString('en-US')} DZD = ${Math.round(
+        item.unitPrice * item.quantity
+      ).toLocaleString('en-US')} DZD`
+  );
+
+  const lines = [
+    'السلام عليكم — طلبية جديدة عبر منصة SOL Terroir (ولاية ميلة)',
+    params.buyerName ? `العميل: ${params.buyerName}` : '',
+    `النوع: ${typeLabel}`,
+    `دائرة التسليم: ${params.daira}`,
+    `فترة التوصيل: ${slotLabel}`,
+    '--- المحاصيل المطلوبة ---',
+    ...itemLines,
+    `المجموع الفرعي: ${params.subtotal.toLocaleString('en-US')} DZD`,
+    `رسوم التوصيل: ${params.deliveryFee.toLocaleString('en-US')} DZD`,
+    `الإجمالي المستحق: ${params.totalAmount.toLocaleString('en-US')} DZD`,
+    `يرجى تأكيد استلام الطلبية عبر واتساب (${WHATSAPP_ORDER_PHONE_LOCAL}).`,
+  ].filter(Boolean);
+
+  return `https://wa.me/${WHATSAPP_ORDER_PHONE_E164}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+/**
+ * Builds a WhatsApp wa.me deep link to receive or confirm an existing order
+ * with order number, itemized products, DZD total, and QR verification token.
+ */
+export function buildWhatsAppOrderConfirmUrl(
+  order: Order,
+  mode: 'RECEIVE' | 'CONFIRM' = 'CONFIRM'
+): string {
+  const header =
+    mode === 'RECEIVE'
+      ? 'استلام طلبية جديدة — SOL Terroir (ولاية ميلة)'
+      : 'تأكيد طلبية عبر واتساب — SOL Terroir (ولاية ميلة)';
+
+  const slotLabel =
+    order.deliverySlot === 'MORNING_06_09'
+      ? 'توصيل الفجر المجمع (06:00 – 09:00)'
+      : 'توصيل مباشر فوري';
+
+  const itemLines = order.items.map(
+    (item) =>
+      `• ${item.productNameAr}: ${item.quantity} ${item.unit} (${item.lineTotal.toLocaleString('en-US')} DZD)`
+  );
+
+  const lines = [
+    header,
+    `رقم الطلب: ${order.orderNumber}`,
+    `العميل: ${order.buyerName}`,
+    `الدائرة: ${order.daira} · ${order.orderType}`,
+    `فترة التوصيل: ${slotLabel}`,
+    ...(itemLines.length > 0 ? ['--- التفاصيل ---', ...itemLines] : []),
+    `الإجمالي المستحق: ${order.totalAmount.toLocaleString('en-US')} DZD`,
+    `رمز التسليم QR: ${order.deliveryQrToken}`,
+    `للتنسيق والتأكيد: ${WHATSAPP_ORDER_PHONE_LOCAL}`,
+  ];
+
+  return `https://wa.me/${WHATSAPP_ORDER_PHONE_E164}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

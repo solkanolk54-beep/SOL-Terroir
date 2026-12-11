@@ -6,6 +6,7 @@ import { createServer as createViteServer } from 'vite';
 import {
   aggregateDailyHarvest,
   buildNearestNeighborBatchRoute,
+  buildWhatsAppOrderConfirmUrl,
   calculateOrderPricing,
   haversineKm,
   InsufficientStockError,
@@ -14,6 +15,7 @@ import {
   reserveInventoryAtomic,
   sanitizeProductsForPublic,
   verifyQrHandshake,
+  WHATSAPP_ORDER_PHONE_LOCAL,
   type AuditLogEntry,
   type DeliverySlot,
   type Order,
@@ -492,6 +494,38 @@ async function startServer() {
     });
 
     return res.json({ order: sanitizeOrderForRole(order, actor.role) });
+  });
+
+  // WhatsApp Order Reception & Confirmation (Algeria 0558327813)
+  app.post('/api/v1/orders/:id/whatsapp-confirm', (req: Request, res: Response) => {
+    const actor = getActor(req);
+    const order = store.orders.find((o) => o.id === req.params.id || o.orderNumber === req.params.id);
+    if (!order) {
+      return res.status(404).json({ error: 'الطلب غير موجود.' });
+    }
+    if (order.status === 'CANCELLED') {
+      return res.status(409).json({ error: 'لا يمكن تأكيد طلب ملغى عبر واتساب.' });
+    }
+
+    if (order.status === 'CREATED') {
+      order.status = 'CONFIRMED';
+    }
+
+    appendAudit({
+      action: 'WHATSAPP_CONFIRMED',
+      actorId: actor.id,
+      actorRole: actor.role,
+      actorName: actor.fullName,
+      targetId: order.orderNumber,
+      details: `تلقي وتأكيد الطلبية عبر واتساب الجزائر ${WHATSAPP_ORDER_PHONE_LOCAL}`,
+      ipAddress: getClientIp(req),
+    });
+
+    return res.json({
+      order: sanitizeOrderForRole(order, actor.role),
+      whatsappPhone: WHATSAPP_ORDER_PHONE_LOCAL,
+      whatsappUrl: buildWhatsAppOrderConfirmUrl(order, 'CONFIRM'),
+    });
   });
 
   // Immutable Audit Logs

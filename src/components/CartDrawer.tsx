@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Minus, Plus, Trash2, X } from 'lucide-react';
+import { MessageCircle, Minus, Plus, Trash2, X } from 'lucide-react';
 import {
+  buildWhatsAppCartOrderUrl,
+  buildWhatsAppOrderConfirmUrl,
   calculateOrderPricing,
   MILA_ZONES,
+  WHATSAPP_ORDER_PHONE_LOCAL,
   type DeliverySlot,
   type Order,
   type OrderType,
@@ -20,6 +23,7 @@ interface CartDrawerProps {
   onClose: () => void;
   items: CartEntry[];
   orderType: OrderType;
+  buyerName?: string;
   onUpdateQty: (productId: string, quantity: number) => void;
   onRemoveItem: (productId: string) => void;
   onSubmitOrder: (params: {
@@ -27,6 +31,7 @@ interface CartDrawerProps {
     deliverySlot: DeliverySlot;
     paymentMethod: Order['paymentMethod'];
   }) => Promise<Order>;
+  onWhatsAppConfirm?: (orderId: string) => Promise<void>;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -34,9 +39,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onClose,
   items,
   orderType,
+  buyerName,
   onUpdateQty,
   onRemoveItem,
   onSubmitOrder,
+  onWhatsAppConfirm,
 }) => {
   const [daira, setDaira] = useState<string>('ميلة المركز');
   const [deliverySlot, setDeliverySlot] = useState<DeliverySlot>('MORNING_06_09');
@@ -67,6 +74,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       deliverySlot,
     });
   }, [subtotal, orderType, avgDistanceKm, deliverySlot]);
+
+  const cartWhatsAppUrl = useMemo(() => {
+    if (items.length === 0) return '';
+    return buildWhatsAppCartOrderUrl({
+      buyerName,
+      orderType,
+      daira,
+      deliverySlot,
+      paymentMethod,
+      items: items.map((entry) => ({
+        nameAr: entry.product.nameAr,
+        quantity: entry.quantity,
+        unit: entry.product.unit,
+        unitPrice: orderType === 'B2B' ? entry.product.priceB2b : entry.product.priceB2c,
+      })),
+      subtotal: pricing.subtotal,
+      deliveryFee: pricing.deliveryFee,
+      totalAmount: pricing.totalAmount,
+    });
+  }, [items, buyerName, orderType, daira, deliverySlot, paymentMethod, pricing]);
 
   if (!open) return null;
 
@@ -127,7 +154,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </h3>
                 <p className="text-xs text-sol-muted">
                   الدائرة: {confirmedOrder.daira} · الإجمالي:{' '}
-                  <span className="font-mono tabular-data font-bold text-sol-ink">
+                  <span dir="ltr" className="inline-block font-mono tabular-data font-bold text-sol-ink whitespace-nowrap">
                     {confirmedOrder.totalAmount.toLocaleString('en-US')} DZD
                   </span>
                 </p>
@@ -141,13 +168,32 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 احتفظ برمز QR هذا ليقوم الموصّل المكلّف بمسحه عند التسليم لإغلاق الطلب.
               </p>
 
-              <button
-                type="button"
-                onClick={() => setConfirmedOrder(null)}
-                className="w-full min-h-[42px] px-4 py-2 bg-sol-pine text-white text-sm font-semibold rounded-[var(--sol-radius-control)] cursor-pointer"
-              >
-                بدء طلب جديد
-              </button>
+              <div className="space-y-2.5">
+                <a
+                  href={buildWhatsAppOrderConfirmUrl(confirmedOrder, 'CONFIRM')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    void onWhatsAppConfirm?.(confirmedOrder.id);
+                  }}
+                  data-testid="whatsapp-confirm-receipt-link"
+                  className="w-full min-h-[44px] px-4 py-2.5 bg-sol-emerald hover:bg-sol-pine text-white text-sm font-semibold rounded-[var(--sol-radius-control)] inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <MessageCircle size={16} aria-hidden="true" />
+                  <span>تأكيد وإرسال الطلب عبر واتساب</span>
+                  <span dir="ltr" className="font-mono text-xs tabular-data">
+                    ({WHATSAPP_ORDER_PHONE_LOCAL})
+                  </span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => setConfirmedOrder(null)}
+                  className="w-full min-h-[42px] px-4 py-2 bg-sol-pine text-white text-sm font-semibold rounded-[var(--sol-radius-control)] cursor-pointer"
+                >
+                  بدء طلب جديد
+                </button>
+              </div>
             </div>
           ) : items.length === 0 ? (
             <div className="py-16 text-center space-y-2">
@@ -172,7 +218,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             {entry.product.nameAr}
                           </p>
                           <p className="text-xs text-sol-muted font-mono tabular-data">
-                            {unitPrice.toLocaleString('en-US')} DZD / {entry.product.unit}
+                            <span dir="ltr" className="inline-block whitespace-nowrap">
+                              {unitPrice.toLocaleString('en-US')} DZD
+                            </span>{' '}
+                            / {entry.product.unit}
                           </p>
                         </div>
                         <button
@@ -209,7 +258,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             <Plus size={14} aria-hidden="true" />
                           </button>
                         </div>
-                        <span className="font-mono text-sm font-bold tabular-data text-sol-pine">
+                        <span dir="ltr" className="font-mono text-sm font-bold tabular-data text-sol-pine whitespace-nowrap">
                           {Math.round(unitPrice * entry.quantity).toLocaleString('en-US')} DZD
                         </span>
                       </div>
@@ -277,31 +326,31 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               {/* Pricing Breakdown */}
               <div className="bg-sol-stone border border-sol-border rounded-[var(--sol-radius-control)] p-4 space-y-2 text-sm">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <span className="text-sol-muted">المجموع الفرعي للمحاصيل</span>
-                  <span dir="ltr" className="font-mono tabular-data font-medium">
+                  <span dir="ltr" className="font-mono tabular-data font-medium whitespace-nowrap shrink-0">
                     {pricing.subtotal.toLocaleString('en-US')} DZD
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <span className="text-sol-muted">
                     رسوم التوصيل (تضاريس ×1.25، مقرب لأقرب 10 DZD)
                   </span>
-                  <span dir="ltr" className="font-mono tabular-data font-medium">
+                  <span dir="ltr" className="font-mono tabular-data font-medium whitespace-nowrap shrink-0">
                     {pricing.deliveryFee.toLocaleString('en-US')} DZD
                   </span>
                 </div>
-                <div className="flex justify-between text-xs text-sol-walnut">
+                <div className="flex justify-between gap-3 text-xs text-sol-walnut">
                   <span>
                     عمولة المنصة المحتسبة ({orderType === 'B2B' ? '5% B2B' : '6% B2C'})
                   </span>
-                  <span dir="ltr" className="font-mono tabular-data">
+                  <span dir="ltr" className="font-mono tabular-data whitespace-nowrap shrink-0">
                     {pricing.platformCommission.toLocaleString('en-US')} DZD
                   </span>
                 </div>
-                <div className="pt-2 border-t border-sol-border flex justify-between font-bold text-base text-sol-pine">
+                <div className="pt-2 border-t border-sol-border flex justify-between gap-3 font-bold text-base text-sol-pine">
                   <span>الإجمالي المستحق</span>
-                  <span dir="ltr" className="font-mono tabular-data">
+                  <span dir="ltr" className="font-mono tabular-data whitespace-nowrap shrink-0">
                     {pricing.totalAmount.toLocaleString('en-US')} DZD
                   </span>
                 </div>
@@ -317,7 +366,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         </div>
 
         {!confirmedOrder && items.length > 0 && (
-          <div className="p-5 border-t border-sol-border bg-sol-linen">
+          <div className="p-5 border-t border-sol-border bg-sol-linen space-y-2.5">
             <button
               type="submit"
               form="checkout-form"
@@ -326,6 +375,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             >
               {submitting ? 'جارٍ قفل المخزون وتوليد QR...' : 'تأكيد الطلب وإقفال المخزون'}
             </button>
+
+            <a
+              href={cartWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="whatsapp-send-cart-link"
+              className="w-full min-h-[44px] px-4 py-2 bg-sol-emerald-tint hover:bg-sol-emerald/15 border border-sol-emerald/40 text-sol-pine text-xs font-semibold rounded-[var(--sol-radius-control)] inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle size={15} className="text-sol-emerald" aria-hidden="true" />
+              <span>إرسال وتلقي الطلب عبر واتساب الجزائر</span>
+              <span dir="ltr" className="font-mono tabular-data font-bold">
+                {WHATSAPP_ORDER_PHONE_LOCAL}
+              </span>
+            </a>
           </div>
         )}
       </div>
